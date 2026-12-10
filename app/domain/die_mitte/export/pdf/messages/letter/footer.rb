@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-#  Copyright (c) 2021, Die Mitte. This file is part of
+#  Copyright (c) 2021-2026, Die Mitte. This file is part of
 #  hitobito_die_mitte and licensed under the Affero General Public License version 3
 #  or later. See the COPYING file at the top-level directory or at
 #  https://github.com/hitobito/hitobito_die_mitte.
@@ -17,9 +17,10 @@ module DieMitte
           end
 
           def footer_columns
-            pdf.font_size 8
-            columns.each_with_index do |column, i|
-              render_column(column, left: i * COLUMNS.first)
+            pdf.font_size(8) do
+              columns.each_with_index do |column, i|
+                render_column(column, left: i * COLUMNS.first)
+              end
             end
           end
 
