@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-#  Copyright (c) 2021, CVP Schweiz. This file is part of
+#  Copyright (c) 2021-2026, Die Mitte. This file is part of
 #  hitobito and licensed under the Affero General Public License version 3
 #  or later. See the COPYING file at the top-level directory or at
 #  https://github.com/hitobito/hitobito.
@@ -55,6 +55,10 @@ describe DieMitte::Export::Pdf::Messages::Letter::Footer do
         [402, 48, "2021-12-09"],
         [402, 37, "Bern, Schweiz"]
       ]
+    end
+
+    it "keeps font size of document for following pages" do
+      expect { subject.render(recipient) }.not_to change { pdf.font_size }
     end
 
     context "stamping" do
