@@ -1,13 +1,13 @@
 [main]
 host = https://www.transifex.com
 
-[o:hitobito:p:hitobito_die_mitte:r:models-die_mitte]
+[o:hitobito:p:hitobito_die_mitte:r:f6e2d122003e1ac50799d79e0210ddbd]
 file_filter = config/locales/models.die_mitte.<lang>.yml
 source_file = config/locales/models.die_mitte.de.yml
 source_lang = de
 type        = YML
 
-[o:hitobito:p:hitobito_die_mitte:r:views-die_mitte]
+[o:hitobito:p:hitobito_die_mitte:r:41a5cc10b54d70ba2c5ad2dfb2069556]
 file_filter = config/locales/views.die_mitte.<lang>.yml
 source_file = config/locales/views.die_mitte.de.yml
 source_lang = de
