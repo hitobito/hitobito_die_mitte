@@ -14,6 +14,8 @@
 require "csv"
 
 class CorrectInvoiceReferences
+  UPDATE_BATCH_SIZE = 5_000
+
   SUMMARY_HEADERS = %w[csv_line person first_name last_name company_name zip_code town
     invoice_id status match csv_reference csv_esr_number
     reference_before reference_after esr_number_before esr_number_after note].freeze
@@ -233,9 +235,9 @@ class CorrectInvoiceReferences
   end
 
   def run
-    results = []
+    results = entries.map { |entry| process(entry) }
     Invoice.transaction(requires_new: true) do
-      results = entries.map { |entry| process(entry) }
+      update_invoices(results.select { |result| result.status == :changed })
       rollback_if_duplicate_references(results)
       raise ActiveRecord::Rollback if dry_run
     end
@@ -262,19 +264,39 @@ class CorrectInvoiceReferences
     before = invoice.slice(:reference, :esr_number).symbolize_keys
     after = {reference: entry.reference, esr_number: entry.esr_number || before[:esr_number]}
     Result.new(entry: entry, invoice: invoice, match: match, before: before,
-      after: after, status: apply(invoice, before, after),
+      after: after, status: apply(before, after),
       note: ("esr_number not derivable from csv, kept" unless entry.esr_number))
   end
 
-  def apply(invoice, before, after)
+  def apply(before, after)
     return :unchanged if before == after
     if conflicting_references.include?(after[:reference]) ||
         conflicting_esr_numbers.include?(after[:esr_number])
       return :conflict
     end
 
-    invoice.update_columns(**after, updated_at: Time.current)
     :changed
+  end
+
+  def update_invoices(results)
+    results.each_slice(UPDATE_BATCH_SIZE) do |batch|
+      Invoice.connection.exec_update(update_sql(batch))
+    end
+  end
+
+  def update_sql(batch)
+    connection = Invoice.connection
+    values = batch.map do |result|
+      row = [result.invoice.id, *result.after.values_at(:reference, :esr_number)]
+      "(#{row.map { |value| connection.quote(value) }.join(", ")})"
+    end
+    <<~SQL
+      UPDATE invoices
+      SET reference = changes.reference, esr_number = changes.esr_number,
+        updated_at = #{connection.quote(Time.current)}
+      FROM (VALUES #{values.join(", ")}) AS changes(id, reference, esr_number)
+      WHERE invoices.id = changes.id
+    SQL
   end
 
   def conflicting_references

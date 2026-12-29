@@ -132,6 +132,15 @@ describe CorrectInvoiceReferences do
       )
     end
 
+    it "updates the invoices in several batches" do
+      stub_const("#{described_class}::UPDATE_BATCH_SIZE", 1)
+
+      script.run
+
+      expect([berner_invoice, zuercher_invoice].map { |invoice| invoice.reload.reference })
+        .to eq([berner_invoice, zuercher_invoice].map { |invoice| exported[invoice]["reference"] })
+    end
+
     context "in dry run mode" do
       let(:dry_run) { true }
 
