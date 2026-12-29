@@ -238,7 +238,7 @@ class CorrectInvoiceReferences
     results = entries.map { |entry| process(entry) }
     Invoice.transaction(requires_new: true) do
       update_invoices(results.select { |result| result.status == :changed })
-      rollback_if_duplicate_references(results)
+      rollback_if_duplicates(results)
       raise ActiveRecord::Rollback if dry_run
     end
 
@@ -314,14 +314,22 @@ class CorrectInvoiceReferences
     Invoice.where.not(id: invoice_run.invoices.select(:id))
   end
 
-  def rollback_if_duplicate_references(results)
-    duplicates = invoice_run.invoices.group(:reference).having("COUNT(*) > 1").count.keys
+  def rollback_if_duplicates(results)
+    changed = results.select { |result| result.status == :changed }
+    duplicates = %i[reference esr_number].flat_map { |column| duplicates(changed, column) }
     return if duplicates.empty?
 
-    output.puts "ABORTED, references used more than once in the run: " \
+    output.puts "ABORTED, values used by more than one invoice: " \
       "#{duplicates.join(", ")}. Nothing was changed."
-    results.each { |result| result.status = :rolled_back if result.status == :changed }
+    changed.each { |result| result.status = :rolled_back }
     raise ActiveRecord::Rollback
+  end
+
+  def duplicates(changed, column)
+    values = changed.map { |result|
+      result.after[column] if result.after[column] != result.before[column]
+    }
+    Invoice.where(column => values.compact).group(column).having("COUNT(*) > 1").count.keys
   end
 
   def write_summary(results)

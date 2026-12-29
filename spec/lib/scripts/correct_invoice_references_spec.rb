@@ -198,6 +198,37 @@ describe CorrectInvoiceReferences do
     end
   end
 
+  context "when the result would leave duplicate esr_numbers" do
+    before do
+      original_esr_number = berner_invoice.esr_number
+      File.binwrite(csv_path, export_csv([[berner_invoice]]))
+      scramble(berner_invoice, "000000000000000000000000088")
+      leader_invoice.update_columns(esr_number: original_esr_number)
+    end
+
+    it "rolls back all changes" do
+      expect { script.run }.not_to change { berner_invoice.reload.esr_number }
+
+      expect(summary_for(berner_invoice)).to include("status" => "rolled_back")
+    end
+  end
+
+  context "with duplicate references the script did not create" do
+    before do
+      2.times do
+        Invoice.create!(title: "Andere", group: group, recipient: leader, creator: leader)
+          .update_columns(reference: "000000000000000000000000099")
+      end
+      scramble(berner_invoice, "000000000000000000000000011")
+    end
+
+    it "still applies the changes" do
+      script.run
+
+      expect(summary_for(berner_invoice)).to include("status" => "changed")
+    end
+  end
+
   context "when the result would leave duplicate references within the run" do
     before do
       original = berner_invoice.reference
