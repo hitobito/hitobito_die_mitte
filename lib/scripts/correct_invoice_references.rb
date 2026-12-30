@@ -92,7 +92,7 @@ class CorrectInvoiceReferences
     end
 
     def csv
-      @csv ||= CSV.parse(content, headers: true, col_sep: Settings.csv.separator.strip)
+      @csv ||= CSV.parse(content, headers: true)
     end
 
     def content
